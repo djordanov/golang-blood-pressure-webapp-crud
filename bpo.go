@@ -5,7 +5,6 @@ import (
 	"context"
 	"embed"
 	"encoding/csv"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"html/template"
 	"log/slog"
 	"net"
@@ -15,6 +14,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/pressly/goose/v3"
 )
 
 type App struct {
@@ -28,6 +31,9 @@ type RowView struct {
 type TemplateContext struct {
 	RowViews []RowView
 }
+
+//go:embed migrations/*.sql
+var embedMigrations embed.FS
 
 //go:embed templates/*.html
 var templateFS embed.FS
@@ -499,11 +505,20 @@ func main() {
 		panic(err)
 	}
 	defer db.Close()
-
 	if err := db.Ping(ctx); err != nil {
 		slog.Error("database ping failed", "err", err)
 		panic(err)
 	}
+
+	goose.SetBaseFS(embedMigrations)
+	if err := goose.SetDialect(string(goose.DialectPostgres)); err != nil {
+		panic(err)
+	}
+	dbStdlib := stdlib.OpenDBFromPool(db)
+	if err := goose.Up(dbStdlib, "migrations"); err != nil {
+		panic(err)
+	}
+
 	queries := bpo.New(db)
 	app := &App{queries: queries}
 
