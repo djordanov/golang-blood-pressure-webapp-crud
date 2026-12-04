@@ -5,7 +5,9 @@
 
   outputs = { self, nixpkgs, ... }:
     let
-      system = "x86_64-linux";
+      # Build for the machine evaluating the flake (x86_64-linux, aarch64-linux, darwin, ...).
+      systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f system);
       # Rebuild Go tools with the same Go version the project uses,
       # instead of nixpkgs' default (older) Go.
       # gopls/govulncheck take `buildGoLatestModule`; gotools/go-tools/delve take `buildGoModule`.
@@ -26,10 +28,10 @@
           buildGoModule = prev.buildGo127Module;
         }).overrideAttrs { doCheck = false; };
       };
-      pkgs = nixpkgs.legacyPackages.${system}.extend goToolsOverlay;
     in
     {
-      packages.${system} = {
+      packages = forAllSystems (system:
+      let pkgs = nixpkgs.legacyPackages.${system}.extend goToolsOverlay; in {
         bpo = pkgs.buildGoModule.override { go = pkgs.go_1_27; } {
           pname = "bpo";
           version = "0.2.0";
@@ -53,11 +55,14 @@
         };
 
         default = self.packages.${system}.bpo;
-      };
+      });
 
-      devShells.${system}.default = pkgs.mkShell {
-        packages = with pkgs; [ go_1_27 sqlc gopls gotools go-tools delve govulncheck air postgresql ];
-        shellHook = "echo 'Entered Flake'";
-      };
+      devShells = forAllSystems (system:
+      let pkgs = nixpkgs.legacyPackages.${system}.extend goToolsOverlay; in {
+        default = pkgs.mkShell {
+          packages = with pkgs; [ go_1_27 sqlc gopls gotools go-tools delve govulncheck air postgresql ];
+          shellHook = "echo 'Entered Flake'";
+        };
+      });
     };
 }
