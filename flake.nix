@@ -16,7 +16,7 @@
           pname = "bpo";
           version = "0.2.0";
           src = ./.;
-          vendorHash = "sha256-q+N2mJOfiGX6pxDRUoumHYSaWBHrdGyi7/MrlxzYils=" ;
+          vendorHash = "sha256-cIMHBRLjsUSqN9bJ4w70oPOOPqoSFYBZd4va3kqJQfw=";
         };
         bpo-container = pkgs.dockerTools.buildImage {
           name = "bpo-container";
